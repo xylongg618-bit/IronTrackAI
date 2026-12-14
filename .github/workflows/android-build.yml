@@ -121,11 +121,11 @@ jobs:
           if old_init not in s: raise SystemExit('retriever init anchor missing')
           s = s.replace(old_init, new_init, 1)
           import re
-          pattern = r'(?m)^(\\s*)val d = detector\\.detect\\(bitmap\\)\\s*\\n\\s*if \\(d != null && d\\.confidence >= 0\\.08f\\) \\{\\s*\\n\\s*val candidate = Point\\(tUs / 1_000_000\\.0, d\\.centerX\\.toDouble\\(\\), d\\.centerY\\.toDouble\\(\\)\\)'
+          pattern = r'(?m)^(\s*)val d = detector\.detect\(bitmap\)\s*\n\s*if \(d != null && d\.confidence >= 0\.08f\) \{\s*\n\s*val candidate = Point\(tUs / 1_000_000\.0, d\.centerX\.toDouble\(\), d\.centerY\.toDouble\(\)\)'
           m = re.search(pattern, s)
           if not m: raise SystemExit('frame detection anchor missing; detector block not found')
           indent = m.group(1)
-          new_detect = '\\n'.join([
+          new_detect = '\n'.join([
               indent + 'val pose = Tasks.await(poseDetector.process(InputImage.fromBitmap(bitmap, 0)))',
               indent + 'val targetLandmarks = if (lift.contains("深蹲")) listOf(PoseLandmark.LEFT_HIP, PoseLandmark.RIGHT_HIP) else listOf(PoseLandmark.LEFT_WRIST, PoseLandmark.RIGHT_WRIST)',
               indent + 'val landmark = targetLandmarks.mapNotNull { pose.getPoseLandmark(it) }.filter { it.inFrameLikelihood >= 0.45f }.maxByOrNull { it.inFrameLikelihood }',
