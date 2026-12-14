@@ -30,17 +30,28 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract project
+        shell: bash
         run: |
+          set -e
           unzip -q IronTrackAI_V5_MobileBuild.zip -d extracted
-          PROJECT_FILE=$(find extracted -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -print -quit)
+          echo "ZIP contents:"
+          find extracted -maxdepth 5 -type f | sort
+          PROJECT_FILE=$(find extracted -type f -name settings.gradle -print -quit)
+          if [ -z "$PROJECT_FILE" ]; then
+            PROJECT_FILE=$(find extracted -type f -name settings.gradle.kts -print -quit)
+          fi
           if [ -z "$PROJECT_FILE" ]; then
             echo "ERROR: ZIP 内未找到 settings.gradle 或 settings.gradle.kts"
             exit 1
           fi
-          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found Gradle project at: $PROJECT_DIR"
 
       - name: Build debug APK
+        shell: bash
         run: |
+          set -e
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
 
