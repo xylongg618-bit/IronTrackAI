@@ -57,7 +57,8 @@ jobs:
           echo "=== ANDROID MANIFEST ==="
           cat "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           echo "=== SOURCE FILES ==="
-          find "$PROJECT_DIR/app/src/main" -type f \\( -name '*.kt' -o -name '*.java' -o -name '*.xml' \\) -print -exec sed -n '1,260p' {} \\;
+          find "$PROJECT_DIR/app/src/main" -type f -name "*.kt" -print -exec cat {} \;
+          find "$PROJECT_DIR/app/src/main/res" -type f -name "*.xml" -print -exec cat {} \;
 
       - name: Align Java and Kotlin JVM targets
         shell: bash
