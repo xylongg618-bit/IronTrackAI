@@ -51,22 +51,30 @@ jobs:
       - name: Align Java and Kotlin JVM targets
         shell: bash
         run: |
-          cat > "$RUNNER_TEMP/irontrack-jvm.gradle" <<'GRADLE'
-          allprojects {
-              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                  sourceCompatibility = '17'
-                  targetCompatibility = '17'
+          set -e
+          BUILD_FILE="$PROJECT_DIR/app/build.gradle.kts"
+          if [ ! -f "$BUILD_FILE" ]; then
+            echo "ERROR: app/build.gradle.kts not found"
+            exit 1
+          fi
+          cat >> "$BUILD_FILE" <<'KOTLIN'
+          
+          // Ensure Java bytecode target matches the Kotlin JVM 17 target.
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
               }
           }
-          GRADLE
-          echo "Java compile target set to 17 to match Kotlin."
+          KOTLIN
+          echo "Updated Android Java compileOptions to JVM 17."
 
       - name: Build debug APK
         shell: bash
         run: |
           set -e
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace -I "$RUNNER_TEMP/irontrack-jvm.gradle" assembleDebug
+          gradle --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
