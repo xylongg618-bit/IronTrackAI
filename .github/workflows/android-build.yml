@@ -8,6 +8,9 @@ on:
       - '.github/workflows/**'
       - 'IronTrackAI_V5_MobileBuild.zip'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,22 +24,25 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Extract project
         run: |
           unzip -q IronTrackAI_V5_MobileBuild.zip -d extracted
-          find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print
-
-      - name: Build debug APK
-        run: |
-          PROJECT_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          PROJECT_FILE=$(find extracted -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -print -quit)
           if [ -z "$PROJECT_FILE" ]; then
             echo "ERROR: ZIP 内未找到 settings.gradle 或 settings.gradle.kts"
             exit 1
           fi
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
+
+      - name: Build debug APK
+        run: |
           cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
