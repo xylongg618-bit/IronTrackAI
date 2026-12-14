@@ -124,8 +124,8 @@ jobs:
           if old_init not in s: raise SystemExit('retriever init anchor missing')
           s = s.replace(old_init, new_init, 1)
           old_detect = '''                    val d = detector.detect(bitmap)
-                      if (d != null && d.confidence >= 0.08f) {
-                          val candidate = Point(tUs / 1_000_000.0, d.centerX.toDouble(), d.centerY.toDouble())'''
+                    if (d != null && d.confidence >= 0.08f) {
+                        val candidate = Point(tUs / 1_000_000.0, d.centerX.toDouble(), d.centerY.toDouble())'''
           new_detect = '''                    val pose = Tasks.await(poseDetector.process(InputImage.fromBitmap(bitmap, 0)))
                       val targetLandmarks = if (lift.contains("深蹲"))
                           listOf(PoseLandmark.LEFT_HIP, PoseLandmark.RIGHT_HIP)
