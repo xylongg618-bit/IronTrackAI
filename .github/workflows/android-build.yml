@@ -54,54 +54,26 @@ jobs:
         run: |
           set -e
           python3 - <<'PY'
+          import os
           from pathlib import Path
-          p = Path("$PROJECT_DIR/app/src/main/java/com/irontrack/ai/MainActivity.kt")
+          p = Path(os.environ['PROJECT_DIR']) / 'app/src/main/java/com/irontrack/ai/MainActivity.kt'
           s = p.read_text()
-          def rep(a, b):
-              global s
-              if a not in s:
-                  raise SystemExit("Patch anchor not found: " + a[:80])
+          repls = [
+              ("import android.net.Uri\n", "import android.net.Uri\nimport android.provider.MediaStore\n"),
+              ("    private val pickModelRequest = 402\n", "    private val pickModelRequest = 402\n    private val captureVideoRequest = 403\n"),
+              ("        val modelPick = Button(this).apply {\n", "        val cameraPick = Button(this).apply {\n            text = \"直接拍摄训练视频\"\n            setOnClickListener { startCameraCapture() }\n        }\n        val modelPick = Button(this).apply {\n"),
+              ("        inner.addView(title); inner.addView(status); inner.addView(pick)\n", "        inner.addView(title); inner.addView(status); inner.addView(cameraPick); inner.addView(pick)\n"),
+              ("    private fun openVideoPicker() {\n", "    private fun startCameraCapture() {\n        try {\n            val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {\n                putExtra(MediaStore.EXTRA_DURATION_LIMIT, 600)\n                putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 1)\n            }\n            startActivityForResult(intent, captureVideoRequest)\n        } catch (e: Exception) {\n            Toast.makeText(this, \"无法打开摄像头：\" + e.localizedMessage, Toast.LENGTH_LONG).show()\n        }\n    }\n\n    private fun openVideoPicker() {\n"),
+              ("        if (resultCode == Activity.RESULT_OK && requestCode == pickModelRequest) {\n", "        if (resultCode == Activity.RESULT_OK && requestCode == captureVideoRequest) {\n            val uri = data?.data\n            if (uri != null) {\n                selectedVideo = uri\n                selectedName.text = \"已拍摄：\" + (uri.lastPathSegment ?: \"训练视频\")\n                analyzeButton.isEnabled = true\n                exportButton.isEnabled = false\n                latestCsv = null\n                status.text = \"拍摄完成 · 视频已就绪，可以开始分析\"\n            } else {\n                Toast.makeText(this, \"相机没有返回视频，请重试或从相册导入\", Toast.LENGTH_LONG).show()\n            }\n            return\n        }\n        if (resultCode == Activity.RESULT_OK && requestCode == pickModelRequest) {\n"),
+          ]
+          for a, b in repls:
+              if a not in s: raise SystemExit('Patch anchor missing: ' + repr(a[:70]))
               s = s.replace(a, b, 1)
-          rep("import android.net.Uri\n", "import android.net.Uri\nimport android.provider.MediaStore\n")
-          rep("    private val pickModelRequest = 402\n", "    private val pickModelRequest = 402\n    private val captureVideoRequest = 403\n")
-          rep("        val modelPick = Button(this).apply {\n", "        val cameraPick = Button(this).apply {\n            text = \"直接拍摄训练视频\"\n            setOnClickListener { startCameraCapture() }\n        }\n        val modelPick = Button(this).apply {\n")
-          rep("        inner.addView(title); inner.addView(status); inner.addView(pick)\n", "        inner.addView(title); inner.addView(status); inner.addView(cameraPick); inner.addView(pick)\n")
-          rep("    private fun openVideoPicker() {\n", """    private fun startCameraCapture() {
-          try {
-              val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
-                  putExtra(MediaStore.EXTRA_DURATION_LIMIT, 600)
-                  putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 1)
-              }
-              startActivityForResult(intent, captureVideoRequest)
-          } catch (e: Exception) {
-              Toast.makeText(this, "无法打开摄像头：" + e.localizedMessage, Toast.LENGTH_LONG).show()
-          }
-      }
-
-      private fun openVideoPicker() {
-          """)
-          rep("        if (resultCode == Activity.RESULT_OK && requestCode == pickModelRequest) {\n", """        if (resultCode == Activity.RESULT_OK && requestCode == captureVideoRequest) {
-              val uri = data?.data
-              if (uri != null) {
-                  selectedVideo = uri
-                  selectedName.text = "已拍摄：" + (uri.lastPathSegment ?: "训练视频")
-                  analyzeButton.isEnabled = true
-                  exportButton.isEnabled = false
-                  latestCsv = null
-                  status.text = "拍摄完成 · 视频已就绪，可以开始分析"
-              } else {
-                  Toast.makeText(this, "相机没有返回视频，请重试或从相册导入", Toast.LENGTH_LONG).show()
-              }
-              return
-          }
-          if (resultCode == Activity.RESULT_OK && requestCode == pickModelRequest) {
-          """)
           p.write_text(s)
-          m = Path("$PROJECT_DIR/app/src/main/AndroidManifest.xml")
-          manifest = m.read_text().replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">', '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.CAMERA" />')
-          manifest = manifest.replace('android:label="IronTrack AI V4"', 'android:label="IronTrack AI"')
-          m.write_text(manifest)
-          print("Camera recording entry and app label patched.")
+          m = Path(os.environ['PROJECT_DIR']) / 'app/src/main/AndroidManifest.xml'
+          x = m.read_text().replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">', '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.CAMERA" />')
+          x = x.replace('android:label="IronTrack AI V4"', 'android:label="IronTrack AI"')
+          m.write_text(x)
           PY
 
       - name: Inspect Android app source
