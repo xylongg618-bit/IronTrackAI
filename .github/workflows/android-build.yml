@@ -76,6 +76,90 @@ jobs:
           m.write_text(x)
           PY
 
+      - name: Add ML Kit human pose analysis
+        shell: bash
+        run: |
+          set -e
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path(os.environ['PROJECT_DIR'])
+          gradle = root / 'app/build.gradle.kts'
+          g = gradle.read_text()
+          dep = 'implementation("com.google.mlkit:pose-detection:18.0.0")'
+          if dep not in g:
+              g += '\n\ndependencies {\n    ' + dep + '\n}\n'
+              gradle.write_text(g)
+          p = root / 'app/src/main/java/com/irontrack/ai/MainActivity.kt'
+          s = p.read_text()
+          imports = (
+              'import com.google.mlkit.vision.common.InputImage\n'
+              'import com.google.mlkit.vision.pose.PoseDetection\n'
+              'import com.google.mlkit.vision.pose.PoseDetectorOptions\n'
+              'import com.google.mlkit.vision.pose.PoseLandmark\n'
+              'import com.google.android.gms.tasks.Tasks\n'
+          )
+          if 'import com.google.mlkit.vision.pose.PoseDetection' not in s:
+              anchor = 'import android.provider.MediaStore\n'
+              if anchor not in s: raise SystemExit('Import anchor missing')
+              s = s.replace(anchor, anchor + imports, 1)
+          s = s.replace(
+              'val result = analyzeVideo(uri, pxPerCm, intervalMs)',
+              'val result = analyzeVideo(uri, pxPerCm, intervalMs, lift)', 1
+          )
+          old_sig = 'private fun analyzeVideo(uri: Uri, pxPerCm: Double, intervalMs: Long): Analysis {'
+          new_sig = 'private fun analyzeVideo(uri: Uri, pxPerCm: Double, intervalMs: Long, lift: String): Analysis {'
+          if old_sig not in s: raise SystemExit('analyzeVideo signature missing')
+          s = s.replace(old_sig, new_sig, 1)
+          old_init = '''        val retriever = MediaMetadataRetriever()
+          retriever.setDataSource(this, uri)
+          try {'''
+          new_init = '''        val retriever = MediaMetadataRetriever()
+          retriever.setDataSource(this, uri)
+          val poseOptions = PoseDetectorOptions.Builder()
+              .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
+              .build()
+          val poseDetector = PoseDetection.getClient(poseOptions)
+          try {'''
+          if old_init not in s: raise SystemExit('retriever init anchor missing')
+          s = s.replace(old_init, new_init, 1)
+          old_detect = '''                    val d = detector.detect(bitmap)
+                      if (d != null && d.confidence >= 0.08f) {
+                          val candidate = Point(tUs / 1_000_000.0, d.centerX.toDouble(), d.centerY.toDouble())'''
+          new_detect = '''                    val pose = Tasks.await(poseDetector.process(InputImage.fromBitmap(bitmap, 0)))
+                      val targetLandmarks = if (lift.contains("深蹲"))
+                          listOf(PoseLandmark.LEFT_HIP, PoseLandmark.RIGHT_HIP)
+                      else
+                          listOf(PoseLandmark.LEFT_WRIST, PoseLandmark.RIGHT_WRIST)
+                      val landmark = targetLandmarks.mapNotNull { pose.getPoseLandmark(it) }
+                          .filter { it.inFrameLikelihood >= 0.45f }
+                          .maxByOrNull { it.inFrameLikelihood }
+                      if (landmark != null) {
+                          val candidate = Point(tUs / 1_000_000.0, landmark.position.x.toDouble(), landmark.position.y.toDouble())'''
+          if old_detect not in s:
+              raise SystemExit('frame detection anchor missing')
+          s = s.replace(old_detect, new_detect, 1)
+          s = s.replace(
+              'if (points.size < 5) throw IllegalStateException("有效轨迹点不足 5 个。当前检测方式要求器械上有清晰绿色标记。")',
+              'if (points.size < 5) throw IllegalStateException("人体关键点不足 5 个。请确保整个人体进入画面、光线充足，并使用正侧面机位。")', 1
+          )
+          s = s.replace(
+              '} finally { retriever.release() }',
+              '} finally { retriever.release(); poseDetector.close() }', 1
+          )
+          s = s.replace('检测器：${detector.displayName}', '检测器：Google ML Kit 人体姿态识别（视频关键点）', 1)
+          s = s.replace(
+              '限制：当前版本仍追踪绿色标记，不是无标记 AI 器械识别。',
+              '识别方式：逐帧使用 Google ML Kit Pose Detection 提取人体 33 个姿态关键点；卧推、硬拉、弯举跟踪手腕，深蹲跟踪髋部。当前输出的是人体关节轨迹，不等同于杠铃/哑铃本体轨迹。', 1
+          )
+          s = s.replace(
+              '请确认视频可播放，并检查绿色标记是否清晰可见。',
+              '请确认视频可播放、人体完整入镜且光线充足。', 1
+          )
+          p.write_text(s)
+          print('ML Kit pose pipeline patched.')
+          PY
+
       - name: Inspect Android app source
         shell: bash
         run: |
