@@ -111,16 +111,13 @@ jobs:
           new_sig = 'private fun analyzeVideo(uri: Uri, pxPerCm: Double, intervalMs: Long, lift: String): Analysis {'
           if old_sig not in s: raise SystemExit('analyzeVideo signature missing')
           s = s.replace(old_sig, new_sig, 1)
-          old_init = '''        val retriever = MediaMetadataRetriever()
-          retriever.setDataSource(this, uri)
-          try {'''
-          new_init = '''        val retriever = MediaMetadataRetriever()
-          retriever.setDataSource(this, uri)
-          val poseOptions = PoseDetectorOptions.Builder()
-              .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
-              .build()
-          val poseDetector = PoseDetection.getClient(poseOptions)
-          try {'''
+          old_init = '        retriever.setDataSource(this, uri)\n        try {'
+          new_init = '''        retriever.setDataSource(this, uri)
+                  val poseOptions = PoseDetectorOptions.Builder()
+                      .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
+                      .build()
+                  val poseDetector = PoseDetection.getClient(poseOptions)
+                  try {'''
           if old_init not in s: raise SystemExit('retriever init anchor missing')
           s = s.replace(old_init, new_init, 1)
           old_detect = '''                    val d = detector.detect(bitmap)
